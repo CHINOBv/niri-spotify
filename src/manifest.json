@@ -1,0 +1,27 @@
+{
+  "id": "niri-spotify-widget",
+  "name": "Spotify Widget",
+  "version": "0.1.0",
+  "minNoctaliaVersion": "4.7.0",
+  "author": "david",
+  "license": "MIT",
+  "repository": "",
+  "description": "A visually stunning, Spotify-optimized media widget for the Niri desktop. Displays track info, album art, progress, controls, and optional visualizer — all reactive to ncspot via MPRIS.",
+  "tags": ["Desktop", "Media"],
+  "entryPoints": {
+    "desktopWidget": "DesktopWidget.qml",
+    "desktopWidgetSettings": "settings/SpotifySettings.qml"
+  },
+  "dependencies": {
+    "plugins": []
+  },
+  "metadata": {
+    "defaultSettings": {
+      "position": "bottom-right",
+      "sizePreset": "full",
+      "opacity": 1.0,
+      "hideMode": "idle",
+      "showVisualizer": true
+    }
+  }
+}

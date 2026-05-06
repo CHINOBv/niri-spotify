@@ -1,0 +1,13 @@
+[Unit]
+Description=Niri Spotify Daemon
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=%h/tools/niri-spotify-widget/src/daemon/main
+Restart=on-failure
+RestartSec=5s
+EnvironmentFile=%h/.config/niri-spotify-daemon/env
+
+[Install]
+WantedBy=default.target
