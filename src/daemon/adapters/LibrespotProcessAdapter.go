@@ -13,11 +13,11 @@ import (
 )
 
 type LibrespotConfig struct {
-	BinaryPath string
-	Name       string
-	DeviceType string
-	CachePath  string
-	Volume     float64
+	BinaryPath  string
+	Name        string
+	DeviceType  string
+	CachePath   string
+	Volume      float64
 	AccessToken string
 }
 

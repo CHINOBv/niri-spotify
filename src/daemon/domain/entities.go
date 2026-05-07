@@ -2,12 +2,12 @@
 package domain
 
 type Track struct {
-	ID       string   `json:"id"`
-	Title    string   `json:"title"`
-	Artists  []Artist `json:"artists"`
-	Album    Album    `json:"album"`
-	DurationMs int     `json:"duration_ms"`
-	URI      string   `json:"uri"`
+	ID         string   `json:"id"`
+	Title      string   `json:"title"`
+	Artists    []Artist `json:"artists"`
+	Album      Album    `json:"album"`
+	DurationMs int      `json:"duration_ms"`
+	URI        string   `json:"uri"`
 }
 
 type Album struct {
@@ -25,20 +25,20 @@ type Artist struct {
 }
 
 type PlayerState struct {
-	IsPlaying    bool    `json:"is_playing"`
-	Track        *Track  `json:"track,omitempty"`
-	PositionMs   int     `json:"position_ms"`
-	DurationMs   int     `json:"duration_ms"`
-	CanSeek      bool    `json:"can_seek"`
-	CanPrev      bool    `json:"can_prev"`
-	CanNext      bool    `json:"can_next"`
-	Volume       float64 `json:"volume"`
+	IsPlaying  bool    `json:"is_playing"`
+	Track      *Track  `json:"track,omitempty"`
+	PositionMs int     `json:"position_ms"`
+	DurationMs int     `json:"duration_ms"`
+	CanSeek    bool    `json:"can_seek"`
+	CanPrev    bool    `json:"can_prev"`
+	CanNext    bool    `json:"can_next"`
+	Volume     float64 `json:"volume"`
 }
 
 type SearchResult struct {
-	Tracks  []Track  `json:"tracks"`
-	Albums  []Album  `json:"albums"`
-	Artists []Artist `json:"artists"`
+	Tracks      []Track  `json:"tracks"`
+	Albums      []Album  `json:"albums"`
+	Artists     []Artist `json:"artists"`
 	TotalCounts struct {
 		Tracks  int `json:"tracks"`
 		Albums  int `json:"albums"`

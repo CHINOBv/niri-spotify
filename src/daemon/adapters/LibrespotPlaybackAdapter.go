@@ -23,13 +23,13 @@ type LibrespotPlaybackAdapter struct {
 }
 
 type spotifyDevice struct {
-	ID             string `json:"id"`
-	IsActive       bool   `json:"is_active"`
-	IsPrivate      bool   `json:"is_private_session"`
-	IsRestricted   bool   `json:"is_restricted"`
-	Name           string `json:"name"`
-	Type           string `json:"type"`
-	VolumePercent  int    `json:"volume_percent"`
+	ID            string `json:"id"`
+	IsActive      bool   `json:"is_active"`
+	IsPrivate     bool   `json:"is_private_session"`
+	IsRestricted  bool   `json:"is_restricted"`
+	Name          string `json:"name"`
+	Type          string `json:"type"`
+	VolumePercent int    `json:"volume_percent"`
 }
 
 type spotifyDevicesResponse struct {
@@ -53,7 +53,17 @@ func (a *LibrespotPlaybackAdapter) ensureDeviceSelected() error {
 		return nil // already have a device
 	}
 
-	return a.refreshDeviceID()
+	var lastErr error
+	for attempt := 0; attempt < 5; attempt++ {
+		if err := a.refreshDeviceID(); err != nil {
+			lastErr = err
+			time.Sleep(time.Duration(attempt+1) * 500 * time.Millisecond)
+			continue
+		}
+		return nil
+	}
+
+	return lastErr
 }
 
 func (a *LibrespotPlaybackAdapter) refreshDeviceID() error {
@@ -172,6 +182,14 @@ func (a *LibrespotPlaybackAdapter) Play(uri string, deviceID string) error {
 	}
 
 	return nil
+}
+
+func (a *LibrespotPlaybackAdapter) Resume() error {
+	if err := a.ensureDeviceSelected(); err != nil {
+		return fmt.Errorf("ensure device selected: %w", err)
+	}
+
+	return a.makePlaybackRequest("PUT", a.deviceEndpoint("play"), nil)
 }
 
 func (a *LibrespotPlaybackAdapter) Pause() error {

@@ -22,7 +22,6 @@ Item {
 
     // ── Daemon connection state ──────────────────────────────────────
     property bool daemonAvailable: false
-    property var daemonPlayerState: null
 
     Timer {
         interval: 5000
@@ -35,52 +34,29 @@ Item {
         }
     }
 
-    // ── Player state polling ────────────────────────────────────────
-    Timer {
-        interval: 1000  // Poll every second for player state
-        running: daemonAvailable
-        repeat: true
-        onTriggered: {
-            var state = root.ipcClient.getPlayerState()
-            if (state !== null) {
-                root.daemonPlayerState = state
-            }
-        }
-    }
-
     // ── Player & track presence ────────────────────────────────────────
-    // Prefer daemon state when available, fall back to MPRIS
-    readonly property bool hasPlayer: daemonAvailable || MediaService.currentPlayer !== null
-    readonly property bool hasTrack: hasPlayer && (daemonPlayerState !== null ? daemonPlayerState.track !== null : !!(MediaService.trackTitle || MediaService.trackArtist))
+    // Use MPRIS as primary source, daemon state only for search/play operations
+    readonly property bool hasPlayer: MediaService.currentPlayer !== null
+    readonly property bool hasTrack: hasPlayer && !!(MediaService.trackTitle || MediaService.trackArtist)
 
-    // ── Displayed metadata (fallback chains per spec R6) ───────────────
-    // Prefer daemon state when available, fall back to MPRIS
+    // ── Displayed metadata (MPRIS primary source) ────────────────────
     readonly property string displayedTitle: {
         if (!hasPlayer) return "ncspot not running"
         if (!hasTrack) return "Nothing playing"
         
-        // Prefer daemon state
-        if (daemonPlayerState !== null && daemonPlayerState.track !== null) {
-            return daemonPlayerState.track.title || "Unknown Title"
-        }
+        // Use MPRIS as primary source
         return MediaService.trackTitle || "Unknown Title"
     }
     readonly property string displayedArtist: {
         if (!hasTrack) return ""
         
-        // Prefer daemon state
-        if (daemonPlayerState !== null && daemonPlayerState.track !== null && daemonPlayerState.track.artists !== null) {
-            return daemonPlayerState.track.artists.map(function(a) { return a.name }).join(", ") || "Unknown Artist"
-        }
+        // Use MPRIS as primary source
         return MediaService.trackArtist || "Unknown Artist"
     }
     readonly property string displayedAlbum: {
         if (!hasTrack) return ""
         
-        // Prefer daemon state
-        if (daemonPlayerState !== null && daemonPlayerState.track !== null && daemonPlayerState.track.album !== null) {
-            return daemonPlayerState.track.album.title || ""
-        }
+        // Use MPRIS as primary source
         return MediaService.trackAlbum || ""
     }
 
@@ -88,10 +64,7 @@ Item {
     readonly property string artUrl: {
         if (!hasTrack) return ""
         
-        // Prefer daemon state
-        if (daemonPlayerState !== null && daemonPlayerState.track !== null && daemonPlayerState.track.album !== null) {
-            return daemonPlayerState.track.album.art_url || ""
-        }
+        // Use MPRIS as primary source
         return MediaService.trackArtUrl || ""
     }
 
@@ -103,101 +76,71 @@ Item {
     }
 
     // ── Progress ───────────────────────────────────────────────────────
+    property real optimisticPositionSeconds: -1
+    property real optimisticLengthSeconds: 0
+
+    Timer {
+        id: clearOptimisticPositionTimer
+        interval: 3000
+        repeat: false
+        onTriggered: root.optimisticPositionSeconds = -1
+    }
+
     readonly property real progressFraction: {
-        // Prefer daemon state
-        if (daemonPlayerState !== null && daemonPlayerState.duration_ms > 0) {
-            var position = daemonPlayerState.position_ms
-            var duration = daemonPlayerState.duration_ms
-            return Math.min(1.0, Math.max(0.0, position / duration))
-        }
-        
         var len = MediaService.trackLength
         if (!len || len <= 0 || !isFinite(len)) return 0.0
-        return Math.min(1.0, Math.max(0.0, MediaService.currentPosition / len))
+        var position = root.optimisticPositionSeconds >= 0 ? root.optimisticPositionSeconds : MediaService.currentPosition
+        return Math.min(1.0, Math.max(0.0, position / len))
     }
     readonly property string formattedPosition: {
-        // Prefer daemon state
-        if (daemonPlayerState !== null) {
-            return root._formatTime(daemonPlayerState.position_ms)
-        }
+        if (root.optimisticPositionSeconds >= 0) return root._formatTime(root.optimisticPositionSeconds * 1000)
         return MediaService.positionString
     }
     readonly property string formattedLength: {
-        // Prefer daemon state
-        if (daemonPlayerState !== null && daemonPlayerState.track !== null) {
-            return root._formatTime(daemonPlayerState.track.duration_ms)
-        }
+        // Use MPRIS as primary source
         return MediaService.lengthString
     }
 
     // ── Playback state ─────────────────────────────────────────────────
-    // Prefer daemon state when available, fall back to MPRIS
+    // Use MPRIS as primary source
     readonly property bool isPlaying: {
-        if (daemonPlayerState !== null) {
-            return daemonPlayerState.is_playing
-        }
         return hasPlayer && MediaService.isPlaying
     }
     readonly property bool canGoPrev: {
-        if (daemonPlayerState !== null) {
-            return daemonPlayerState.can_prev
-        }
-        return hasPlayer && MediaService.canGoPrevious
+        return hasTrack
     }
     readonly property bool canGoNext: {
-        if (daemonPlayerState !== null) {
-            return daemonPlayerState.can_next
-        }
-        return hasPlayer && MediaService.canGoNext
+        return hasTrack
     }
     readonly property bool canSeek: {
-        if (daemonPlayerState !== null) {
-            return daemonPlayerState.can_seek
-        }
-        return hasPlayer && MediaService.canSeek
+        return hasTrack && MediaService.trackLength > 0
     }
 
     // Playback control methods
     function playPause() {
-        if (daemonAvailable) {
-            if (root.isPlaying) {
-                return root.ipcClient.pause()
-            }
-            if (root.daemonPlayerState !== null && root.daemonPlayerState.track !== null) {
-                return root.ipcClient.playTrack(root.daemonPlayerState.track.uri)
-            }
-            return false
-        }
-        MediaService.playPause()
-        return true
+        if (!root.hasPlayer) return false
+        return root.isPlaying ? root.ipcClient.pause() : root.ipcClient.resume()
     }
     
     function next() {
-        if (daemonAvailable) {
-            return root.ipcClient.next()
-        }
-        MediaService.next()
-        return true
+        return root.ipcClient.next()
     }
     
     function previous() {
-        if (daemonAvailable) {
-            return root.ipcClient.previous()
-        }
-        MediaService.previous()
-        return true
+        return root.ipcClient.previous()
     }
     
     function seek(fraction) {
-        if (daemonAvailable && root.daemonPlayerState !== null) {
-            var duration = root.daemonPlayerState.duration_ms || (root.daemonPlayerState.track ? root.daemonPlayerState.track.duration_ms : 0)
-            if (duration > 0) {
-                return root.ipcClient.seek(Math.round(duration * fraction))
-            }
-            return false
-        }
-        MediaService.seekByRatio(fraction)
-        return true
+        if (!root.hasPlayer || !root.canSeek || !isFinite(fraction)) return false
+        var len = MediaService.trackLength
+        if (!len || len <= 0 || !isFinite(len)) return false
+        // Noctalia MediaService exposes trackLength in seconds; daemon expects ms.
+        var clampedFraction = Math.max(0.0, Math.min(1.0, fraction))
+        var targetSeconds = len * clampedFraction
+        root.optimisticLengthSeconds = len
+        root.optimisticPositionSeconds = targetSeconds
+        clearOptimisticPositionTimer.restart()
+        return root.ipcClient.seek(Math.round(targetSeconds * 1000))
     }
 
     // Time formatting helper

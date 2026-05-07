@@ -87,6 +87,20 @@ func main() {
 	playTrack := usecases.NewPlayTrackUseCase(playbackAdapter)
 	_ = usecases.NewRefreshTokenUseCase(spotifyAdapter, tokenStorePort)
 
+	// Create player state adapter
+	playerStateAdapter := adapters.NewSpotifyPlayerStateAdapter(cfg, tokenStorePort, spotifyAdapter)
+	playerStateAdapter.Start()
+	defer playerStateAdapter.Stop()
+
+	// Create and start MPRIS adapter
+	mprisAdapter := adapters.NewMprisAdapter(playerStateAdapter, playbackAdapter)
+	if err := mprisAdapter.Start(); err != nil {
+		log.Printf("Warning: Failed to start MPRIS adapter: %v", err)
+		// Continue without MPRIS - it's optional
+	} else {
+		defer mprisAdapter.Close()
+	}
+
 	// Setup HTTP routes for OAuth
 	r.Get("/login", func(w http.ResponseWriter, r *http.Request) {
 		authURL, err := spotifyAdapter.Login()
@@ -348,16 +362,34 @@ func main() {
 		var request struct {
 			URI string `json:"uri"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.URI == "" {
-			http.Error(w, "expected JSON body with uri", http.StatusBadRequest)
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			http.Error(w, "expected JSON body", http.StatusBadRequest)
 			return
 		}
+		if request.URI == "" {
+			err := playbackAdapter.Resume()
+			if err != nil {
+				log.Printf("resume failed: %v", err)
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			playerStateAdapter.SetPlayingOptimistic(true)
+			w.Write([]byte("Playing"))
+			return
+		}
+
 		err := playTrack.Execute(request.URI)
 		if err != nil {
 			log.Printf("play track failed for %q: %v", request.URI, err)
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		playerStateAdapter.SetPlayingOptimistic(true)
+		go func() {
+			time.Sleep(750 * time.Millisecond)
+			playerStateAdapter.RefreshNow()
+			playerStateAdapter.SetPlayingOptimistic(true)
+		}()
 		w.Write([]byte("Playing"))
 	})
 
@@ -367,6 +399,7 @@ func main() {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		playerStateAdapter.SetPlayingOptimistic(false)
 		w.Write([]byte("Paused"))
 	})
 
@@ -401,6 +434,7 @@ func main() {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		playerStateAdapter.SetPositionOptimistic(request.PositionMs)
 		w.Write([]byte("Seeked"))
 	})
 

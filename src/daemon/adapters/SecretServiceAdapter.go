@@ -9,7 +9,7 @@ import (
 )
 
 type SecretServiceAdapter struct {
-	keyring keyring.Keyring
+	keyring     keyring.Keyring
 	serviceName string
 }
 

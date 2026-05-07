@@ -19,12 +19,12 @@ import (
 )
 
 type SpotifyWebApiAdapter struct {
-	config      *config.Config
-	httpClient  *http.Client
-	tokenStore  ports.TokenStorePort
-	stateStore  map[string]pkceState
-	redirectURI string
-	searchCache *SearchCache
+	config          *config.Config
+	httpClient      *http.Client
+	tokenStore      ports.TokenStorePort
+	stateStore      map[string]pkceState
+	redirectURI     string
+	searchCache     *SearchCache
 	OnAuthenticated func()
 }
 
@@ -65,8 +65,10 @@ type spotifyAlbum struct {
 	ID      string          `json:"id"`
 	Name    string          `json:"name"`
 	Artists []spotifyArtist `json:"artists"`
-	Images  []struct{ URL string `json:"url"` } `json:"images"`
-	URI     string          `json:"uri"`
+	Images  []struct {
+		URL string `json:"url"`
+	} `json:"images"`
+	URI string `json:"uri"`
 }
 
 func NewSpotifyWebApiAdapter(cfg *config.Config, tokenStore ports.TokenStorePort) *SpotifyWebApiAdapter {

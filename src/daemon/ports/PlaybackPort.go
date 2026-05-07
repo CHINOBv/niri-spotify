@@ -3,6 +3,7 @@ package ports
 
 type PlaybackPort interface {
 	Play(uri string, deviceID string) error
+	Resume() error
 	Pause() error
 	Seek(positionMs int) error
 	Next() error

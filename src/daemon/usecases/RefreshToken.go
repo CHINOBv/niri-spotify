@@ -4,13 +4,13 @@ package usecases
 import "niri-spotify-daemon/ports"
 
 type RefreshTokenUseCase struct {
-	authPort ports.AuthPort
+	authPort       ports.AuthPort
 	tokenStorePort ports.TokenStorePort
 }
 
 func NewRefreshTokenUseCase(authPort ports.AuthPort, tokenStorePort ports.TokenStorePort) *RefreshTokenUseCase {
 	return &RefreshTokenUseCase{
-		authPort: authPort,
+		authPort:       authPort,
 		tokenStorePort: tokenStorePort,
 	}
 }

@@ -51,6 +51,20 @@ QtObject {
         }
         return root._handleError(xhr, "POST " + endpoint)
     }
+
+    function _postAsync(endpoint, data) {
+        var xhr = new XMLHttpRequest()
+        xhr.timeout = root.timeout
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === XMLHttpRequest.DONE && xhr.status !== 200) {
+                root._handleError(xhr, "POST " + endpoint)
+            }
+        }
+        xhr.open("POST", root.baseUrl + endpoint, true)
+        xhr.setRequestHeader("Content-Type", "application/json")
+        xhr.send(JSON.stringify(data || {}))
+        return true
+    }
     
     // Auth status check
     function getAuthStatus() {
@@ -90,35 +104,27 @@ QtObject {
     }
 
     function resume() {
-        var result = root._post("/player/play", {})
-        return result !== null
+        return root._postAsync("/player/play", {})
     }
     
     function pause() {
-        // Note: PUT /player/pause endpoint not yet implemented in daemon
-        // For now, we'll use a simple POST to trigger pause
-        var result = root._post("/player/pause", {})
-        return result !== null
+        return root._postAsync("/player/pause", {})
     }
     
     function next() {
-        var result = root._post("/player/next", {})
-        return result !== null
+        return root._postAsync("/player/next", {})
     }
     
     function previous() {
-        var result = root._post("/player/previous", {})
-        return result !== null
+        return root._postAsync("/player/previous", {})
     }
     
     function seek(positionMs) {
-        var result = root._post("/player/seek", { position_ms: positionMs })
-        return result !== null
+        return root._postAsync("/player/seek", { position_ms: positionMs })
     }
     
     function setVolume(volume) {
-        var result = root._post("/player/volume", { volume_percent: Math.round(volume * 100) })
-        return result !== null
+        return root._postAsync("/player/volume", { volume_percent: Math.round(volume * 100) })
     }
     
     // Health check

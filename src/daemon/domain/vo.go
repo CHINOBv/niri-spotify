@@ -9,6 +9,6 @@ type Token struct {
 }
 
 type PlaybackPosition struct {
-	PositionMs int `json:"position_ms"`
+	PositionMs  int   `json:"position_ms"`
 	TimestampMs int64 `json:"timestamp_ms"`
 }

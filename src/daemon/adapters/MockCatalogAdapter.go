@@ -17,12 +17,12 @@ func (m *MockCatalogAdapter) Search(query string, types []string, limit int, off
 	result := &domain.SearchResult{
 		Tracks: []domain.Track{
 			{
-				ID:       "1",
-				Title:    "Mock Track 1 - " + query,
-				Artists:  []domain.Artist{{ID: "1", Name: "Mock Artist"}},
-				Album:    domain.Album{ID: "1", Title: "Mock Album", ArtURL: ""},
+				ID:         "1",
+				Title:      "Mock Track 1 - " + query,
+				Artists:    []domain.Artist{{ID: "1", Name: "Mock Artist"}},
+				Album:      domain.Album{ID: "1", Title: "Mock Album", ArtURL: ""},
 				DurationMs: 180000,
-				URI:      "spotify:track:1",
+				URI:        "spotify:track:1",
 			},
 		},
 		Albums: []domain.Album{

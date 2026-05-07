@@ -6,7 +6,7 @@ import (
 )
 
 type MockPlayerStateAdapter struct {
-	state *domain.PlayerState
+	state       *domain.PlayerState
 	subscribers []func(*domain.PlayerState)
 }
 
@@ -15,19 +15,19 @@ func NewMockPlayerStateAdapter() *MockPlayerStateAdapter {
 		state: &domain.PlayerState{
 			IsPlaying: false,
 			Track: &domain.Track{
-				ID: "1",
-				Title: "Mock Track",
-				Artists: []domain.Artist{{ID: "1", Name: "Mock Artist"}},
-				Album: domain.Album{ID: "1", Title: "Mock Album", ArtURL: ""},
+				ID:         "1",
+				Title:      "Mock Track",
+				Artists:    []domain.Artist{{ID: "1", Name: "Mock Artist"}},
+				Album:      domain.Album{ID: "1", Title: "Mock Album", ArtURL: ""},
 				DurationMs: 180000,
-				URI: "spotify:track:1",
+				URI:        "spotify:track:1",
 			},
 			PositionMs: 0,
 			DurationMs: 180000,
-			CanSeek: true,
-			CanPrev: true,
-			CanNext: true,
-			Volume: 0.5,
+			CanSeek:    true,
+			CanPrev:    true,
+			CanNext:    true,
+			Volume:     0.5,
 		},
 	}
 }

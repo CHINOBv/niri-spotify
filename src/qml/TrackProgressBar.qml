@@ -26,10 +26,18 @@ Item {
       id: seekSlider
       Layout.fillWidth: true
       from: 0.0; to: 1.0; stepSize: 0.001
-      value: root.progressFraction
+      value: pressed ? value : root.progressFraction
       enabled: root.canSeek && root.formattedLength !== "0:00"
       live: false
-      handle: Item {}
+      handle: Rectangle {
+        x: seekSlider.leftPadding + seekSlider.visualPosition * (seekSlider.availableWidth - width)
+        y: seekSlider.topPadding + seekSlider.availableHeight / 2 - height / 2
+        width: 14
+        height: 14
+        radius: 7
+        color: Color.mPrimary
+        opacity: seekSlider.enabled ? 1.0 : 0.35
+      }
 
       background: Item {
         implicitHeight: 4
@@ -47,8 +55,9 @@ Item {
           color: Color.mPrimary
         }
       }
-
-      onMoved: root.seekRequested(seekSlider.value)
+      onPressedChanged: {
+        if (!pressed) root.seekRequested(seekSlider.value)
+      }
     }
 
     RowLayout {
