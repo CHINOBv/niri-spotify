@@ -53,6 +53,12 @@ func (a *LibrespotPlaybackAdapter) ensureDeviceSelected() error {
 		return nil // already have a device
 	}
 
+	return a.refreshDeviceID()
+}
+
+func (a *LibrespotPlaybackAdapter) refreshDeviceID() error {
+	a.deviceID = ""
+
 	accessToken, err := a.spotifyAdapter.GetAccessToken()
 	if err != nil {
 		return fmt.Errorf("get access token: %w", err)
@@ -152,7 +158,20 @@ func (a *LibrespotPlaybackAdapter) Play(uri string, deviceID string) error {
 	}
 
 	endpoint := "play?device_id=" + url.QueryEscape(targetDeviceID)
-	return a.makePlaybackRequest("PUT", endpoint, request)
+	if err := a.makePlaybackRequest("PUT", endpoint, request); err != nil {
+		if strings.Contains(err.Error(), "Device not found") && deviceID == "" {
+			if refreshErr := a.refreshDeviceID(); refreshErr != nil {
+				return fmt.Errorf("refresh device after stale device id: %w; original error: %v", refreshErr, err)
+			}
+
+			endpoint = "play?device_id=" + url.QueryEscape(a.deviceID)
+			return a.makePlaybackRequest("PUT", endpoint, request)
+		}
+
+		return err
+	}
+
+	return nil
 }
 
 func (a *LibrespotPlaybackAdapter) Pause() error {

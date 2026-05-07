@@ -44,6 +44,9 @@ Item {
         
         if (newQuery.trim() === "") {
             // Clear results immediately for empty query
+            debounceTimer.stop()
+            root.debouncePending = false
+            root.isSearching = false
             root.searchResults = { tracks: [], albums: [], artists: [], totalCounts: {} }
             root.hasResults = false
             root.hasError = false
@@ -74,8 +77,9 @@ Item {
                 root.errorMessage = "Failed to connect to daemon"
                 root.hasResults = false
             } else {
-                root.searchResults = results
-                root.hasResults = results.tracks.length > 0 || results.albums.length > 0 || results.artists.length > 0
+                var normalizedResults = root._normalizeResults(results)
+                root.searchResults = normalizedResults
+                root.hasResults = normalizedResults.tracks.length > 0 || normalizedResults.albums.length > 0 || normalizedResults.artists.length > 0
                 root.hasError = false
                 root.errorMessage = ""
             }
@@ -90,15 +94,44 @@ Item {
     
     // Play a track
     function playTrack(uri) {
-        if (!uri) return false
-        return root.ipcClient.playTrack(uri)
+        if (!uri) {
+            root.hasError = true
+            root.errorMessage = "Selected result has no Spotify URI"
+            return false
+        }
+
+        var played = root.ipcClient.playTrack(uri)
+        if (!played) {
+            root.hasError = true
+            root.errorMessage = "Playback failed. Check daemon logs."
+            return false
+        }
+
+        root.hasError = false
+        root.errorMessage = ""
+        return true
+    }
+
+    function _normalizeResults(results) {
+        if (!results) {
+            return { tracks: [], albums: [], artists: [], totalCounts: {} }
+        }
+
+        return {
+            tracks: results.tracks || [],
+            albums: results.albums || [],
+            artists: results.artists || [],
+            totalCounts: results.total_counts || results.totalCounts || {}
+        }
     }
     
     // Reset search state
     function reset() {
+        debounceTimer.stop()
         root.query = ""
         root.searchResults = { tracks: [], albums: [], artists: [], totalCounts: {} }
         root.isSearching = false
+        root.debouncePending = false
         root.hasResults = false
         root.hasError = false
         root.errorMessage = ""

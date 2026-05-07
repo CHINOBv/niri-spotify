@@ -7,18 +7,26 @@ import qs.Widgets
 
 Item {
     id: root
+    focus: visible
     
     required property var viewModel
     required property var pluginApi
+    signal closeRequested()
     
     // Visual properties
-    readonly property int overlayWidth: 400
-    readonly property int overlayHeight: 600
     readonly property int searchBarHeight: 56
     readonly property int resultItemHeight: 64
-    
-    width: overlayWidth
-    height: overlayHeight
+
+    onVisibleChanged: {
+        if (visible) {
+            viewModel.reset()
+            searchField.text = ""
+            Qt.callLater(function() {
+                root.forceActiveFocus()
+                searchField.forceActiveFocus()
+            })
+        }
+    }
     
     // Background with slight blur effect
     Rectangle {
@@ -48,9 +56,9 @@ Item {
             spacing: Style.marginS
             
             NIconButton {
-                icon: "arrow_back"
+                icon: "close"
                 Layout.alignment: Qt.AlignVCenter
-                onClicked: root.visible = false
+                onClicked: root.closeRequested()
             }
             
             TextField {
@@ -71,7 +79,18 @@ Item {
                 
                 onTextChanged: viewModel.setQuery(text)
                 
-                focus: true
+                focus: root.visible
+                activeFocusOnPress: true
+
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton
+                    cursorShape: Qt.IBeamCursor
+                    onPressed: function(mouse) {
+                        mouse.accepted = false
+                        searchField.forceActiveFocus()
+                    }
+                }
                 
                 Keys.onReturnPressed: {
                     // Keep focus on return
@@ -80,7 +99,7 @@ Item {
             }
             
             NIconButton {
-                icon: viewModel.isSearching ? "hourglass_empty" : "search"
+                icon: viewModel.isSearching ? "refresh" : "search"
                 enabled: !viewModel.isSearching
                 Layout.alignment: Qt.AlignVCenter
                 onClicked: searchField.focus = true
@@ -135,7 +154,7 @@ Item {
             Layout.fillHeight: true
             model: viewModel.searchResults.tracks
             delegate: Item {
-                width: parent.width
+                width: resultsList.width
                 height: resultItemHeight
                 
                 RowLayout {
@@ -189,22 +208,23 @@ Item {
                     }
                     
                     // Play button
-                    NIconButton {
-                        icon: "play_arrow"
+                    Rectangle {
+                        Layout.preferredWidth: 36
+                        Layout.preferredHeight: 36
                         Layout.alignment: Qt.AlignVCenter
-                        colorBg: Color.mPrimary
-                        onClicked: {
-                            viewModel.playTrack(modelData.uri)
-                            root.visible = false // Close search after playing
+                        radius: 18
+                        color: Color.mPrimary
+                        Text { anchors.centerIn: parent; text: "▶"; color: Color.mOnPrimary; font.pixelSize: 16; font.bold: true }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (viewModel.playTrack(modelData.uri)) {
+                                    root.closeRequested()
+                                }
+                            }
                         }
                     }
-                }
-                
-                MouseArea {
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: viewModel.playTrack(modelData.uri)
-                    cursorShape: Qt.PointingHandCursor
                 }
             }
             
@@ -260,14 +280,4 @@ Item {
         return minutes + ":" + (seconds < 10 ? "0" : "") + seconds
     }
     
-    // Close when clicking outside
-    MouseArea {
-        anchors.fill: parent
-        propagateComposedEvents: true
-        onClicked: function(mouse) {
-            if (!mouse.accepted) {
-                root.visible = false
-            }
-        }
-    }
 }

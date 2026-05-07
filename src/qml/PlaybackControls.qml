@@ -23,34 +23,45 @@ Item {
     anchors.centerIn: parent
     spacing: Style.marginS
 
-    NIconButton {
-      icon: "skip_previous"
+    Rectangle {
+      Layout.preferredWidth: 36
+      Layout.preferredHeight: 36
+      radius: 18
+      color: "transparent"
       enabled: root.canGoPrev
-      opacity: root.canGoPrev ? 1.0 : 0.0
+      opacity: root.canGoPrev ? 1.0 : 0.35
+      Text { anchors.centerIn: parent; text: "‹"; color: Color.mOnSurface; font.pixelSize: 28; font.bold: true }
       Behavior on opacity {
         NumberAnimation {
           duration: Style.animationSlow
           easing.type: Easing.InOutQuad
         }
       }
-      onClicked: root.prevRequested()
+      MouseArea { anchors.fill: parent; enabled: root.canGoPrev; cursorShape: Qt.PointingHandCursor; onClicked: root.prevRequested() }
     }
-    NIconButton {
-      icon: root.isPlaying ? "pause" : "play_arrow"
-      onClicked: root.playPauseRequested()
-      colorBg: Color.mPrimary
+    Rectangle {
+      Layout.preferredWidth: 42
+      Layout.preferredHeight: 42
+      radius: 21
+      color: Color.mPrimary
+      Text { anchors.centerIn: parent; text: root.isPlaying ? "Ⅱ" : "▶"; color: Color.mOnPrimary; font.pixelSize: 18; font.bold: true }
+      MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.playPauseRequested() }
     }
-    NIconButton {
-      icon: "skip_next"
+    Rectangle {
+      Layout.preferredWidth: 36
+      Layout.preferredHeight: 36
+      radius: 18
+      color: "transparent"
       enabled: root.canGoNext
-      opacity: root.canGoNext ? 1.0 : 0.0
+      opacity: root.canGoNext ? 1.0 : 0.35
+      Text { anchors.centerIn: parent; text: "›"; color: Color.mOnSurface; font.pixelSize: 28; font.bold: true }
       Behavior on opacity {
         NumberAnimation {
           duration: Style.animationSlow
           easing.type: Easing.InOutQuad
         }
       }
-      onClicked: root.nextRequested()
+      MouseArea { anchors.fill: parent; enabled: root.canGoNext; cursorShape: Qt.PointingHandCursor; onClicked: root.nextRequested() }
     }
   }
 }

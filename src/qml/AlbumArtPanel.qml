@@ -17,7 +17,7 @@ Item {
     id: artImage
     anchors.fill: parent
     asynchronous: true
-    fillMode: Image.PreserveAspectCrop
+    fillMode: Image.PreserveAspectFit
     source: root.artUrl
     visible: root.hasTrack && root.artUrl !== "" && !_loadTimedOut && status !== Image.Error
     Behavior on opacity { NumberAnimation { duration: Style.animationSlow; easing.type: Easing.OutCubic } }

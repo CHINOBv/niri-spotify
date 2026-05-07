@@ -88,6 +88,11 @@ QtObject {
         var result = root._post("/player/play", { uri: uri })
         return result !== null
     }
+
+    function resume() {
+        var result = root._post("/player/play", {})
+        return result !== null
+    }
     
     function pause() {
         // Note: PUT /player/pause endpoint not yet implemented in daemon
@@ -119,5 +124,10 @@ QtObject {
     // Health check
     function checkHealth() {
         return root._get("/health")
+    }
+
+    // Get player state
+    function getPlayerState() {
+        return root._get("/player/state")
     }
 }

@@ -22,6 +22,7 @@ Item {
 
     // ── Daemon connection state ──────────────────────────────────────
     property bool daemonAvailable: false
+    property var daemonPlayerState: null
 
     Timer {
         interval: 5000
@@ -34,30 +35,64 @@ Item {
         }
     }
 
+    // ── Player state polling ────────────────────────────────────────
+    Timer {
+        interval: 1000  // Poll every second for player state
+        running: daemonAvailable
+        repeat: true
+        onTriggered: {
+            var state = root.ipcClient.getPlayerState()
+            if (state !== null) {
+                root.daemonPlayerState = state
+            }
+        }
+    }
+
     // ── Player & track presence ────────────────────────────────────────
-    // Display source stays MPRIS for now. The daemon currently owns search/playback initiation,
-    // but does not yet provide a real PlayerStatePort-backed stream.
+    // Prefer daemon state when available, fall back to MPRIS
     readonly property bool hasPlayer: daemonAvailable || MediaService.currentPlayer !== null
-    readonly property bool hasTrack: hasPlayer && !!(MediaService.trackTitle || MediaService.trackArtist)
+    readonly property bool hasTrack: hasPlayer && (daemonPlayerState !== null ? daemonPlayerState.track !== null : !!(MediaService.trackTitle || MediaService.trackArtist))
 
     // ── Displayed metadata (fallback chains per spec R6) ───────────────
+    // Prefer daemon state when available, fall back to MPRIS
     readonly property string displayedTitle: {
         if (!hasPlayer) return "ncspot not running"
         if (!hasTrack) return "Nothing playing"
+        
+        // Prefer daemon state
+        if (daemonPlayerState !== null && daemonPlayerState.track !== null) {
+            return daemonPlayerState.track.title || "Unknown Title"
+        }
         return MediaService.trackTitle || "Unknown Title"
     }
     readonly property string displayedArtist: {
         if (!hasTrack) return ""
+        
+        // Prefer daemon state
+        if (daemonPlayerState !== null && daemonPlayerState.track !== null && daemonPlayerState.track.artists !== null) {
+            return daemonPlayerState.track.artists.map(function(a) { return a.name }).join(", ") || "Unknown Artist"
+        }
         return MediaService.trackArtist || "Unknown Artist"
     }
     readonly property string displayedAlbum: {
         if (!hasTrack) return ""
+        
+        // Prefer daemon state
+        if (daemonPlayerState !== null && daemonPlayerState.track !== null && daemonPlayerState.track.album !== null) {
+            return daemonPlayerState.track.album.title || ""
+        }
         return MediaService.trackAlbum || ""
     }
 
     // ── Album art ──────────────────────────────────────────────────────
     readonly property string artUrl: {
-        return hasTrack ? (MediaService.trackArtUrl || "") : ""
+        if (!hasTrack) return ""
+        
+        // Prefer daemon state
+        if (daemonPlayerState !== null && daemonPlayerState.track !== null && daemonPlayerState.track.album !== null) {
+            return daemonPlayerState.track.album.art_url || ""
+        }
+        return MediaService.trackArtUrl || ""
     }
 
     // ── Spectrum data for visualizer (placeholder until SpectrumService binding) ──
@@ -69,28 +104,56 @@ Item {
 
     // ── Progress ───────────────────────────────────────────────────────
     readonly property real progressFraction: {
+        // Prefer daemon state
+        if (daemonPlayerState !== null && daemonPlayerState.duration_ms > 0) {
+            var position = daemonPlayerState.position_ms
+            var duration = daemonPlayerState.duration_ms
+            return Math.min(1.0, Math.max(0.0, position / duration))
+        }
+        
         var len = MediaService.trackLength
         if (!len || len <= 0 || !isFinite(len)) return 0.0
         return Math.min(1.0, Math.max(0.0, MediaService.currentPosition / len))
     }
     readonly property string formattedPosition: {
+        // Prefer daemon state
+        if (daemonPlayerState !== null) {
+            return root._formatTime(daemonPlayerState.position_ms)
+        }
         return MediaService.positionString
     }
     readonly property string formattedLength: {
+        // Prefer daemon state
+        if (daemonPlayerState !== null && daemonPlayerState.track !== null) {
+            return root._formatTime(daemonPlayerState.track.duration_ms)
+        }
         return MediaService.lengthString
     }
 
     // ── Playback state ─────────────────────────────────────────────────
+    // Prefer daemon state when available, fall back to MPRIS
     readonly property bool isPlaying: {
+        if (daemonPlayerState !== null) {
+            return daemonPlayerState.is_playing
+        }
         return hasPlayer && MediaService.isPlaying
     }
     readonly property bool canGoPrev: {
+        if (daemonPlayerState !== null) {
+            return daemonPlayerState.can_prev
+        }
         return hasPlayer && MediaService.canGoPrevious
     }
     readonly property bool canGoNext: {
+        if (daemonPlayerState !== null) {
+            return daemonPlayerState.can_next
+        }
         return hasPlayer && MediaService.canGoNext
     }
     readonly property bool canSeek: {
+        if (daemonPlayerState !== null) {
+            return daemonPlayerState.can_seek
+        }
         return hasPlayer && MediaService.canSeek
     }
 
@@ -100,6 +163,10 @@ Item {
             if (root.isPlaying) {
                 return root.ipcClient.pause()
             }
+            if (root.daemonPlayerState !== null && root.daemonPlayerState.track !== null) {
+                return root.ipcClient.playTrack(root.daemonPlayerState.track.uri)
+            }
+            return false
         }
         MediaService.playPause()
         return true
@@ -122,6 +189,13 @@ Item {
     }
     
     function seek(fraction) {
+        if (daemonAvailable && root.daemonPlayerState !== null) {
+            var duration = root.daemonPlayerState.duration_ms || (root.daemonPlayerState.track ? root.daemonPlayerState.track.duration_ms : 0)
+            if (duration > 0) {
+                return root.ipcClient.seek(Math.round(duration * fraction))
+            }
+            return false
+        }
         MediaService.seekByRatio(fraction)
         return true
     }

@@ -16,7 +16,7 @@ DraggableDesktopWidget {
     // ── Dynamic sizing: compact = narrower ────────────────────────────────
     readonly property bool isCompact: viewModel.sizePreset === "compact"
 
-    implicitWidth: Math.round((isCompact ? 280 : 400) * widgetScale)
+    implicitWidth: Math.round((isCompact ? 280 : 420) * widgetScale)
     implicitHeight: Math.round((isCompact ? 72 : 220) * widgetScale)
     width: implicitWidth
     height: implicitHeight
@@ -39,14 +39,12 @@ DraggableDesktopWidget {
         ipcClient: ipcClient
     }
     
-    // ── Search View (overlay) ──────────────────────────────────────────
-    SearchView {
-        id: searchView
-        visible: false
-        viewModel: searchViewModel
-        pluginApi: root.pluginApi
-        anchors.centerIn: parent
-        z: 100
+    function openSearchPanel() {
+        if (root.pluginApi) {
+            root.pluginApi.withCurrentScreen(function(screen) {
+                root.pluginApi.openPanel(screen)
+            })
+        }
     }
 
   // ── Initial fade-in + idle/empty hide animations ─────────────────────
@@ -163,51 +161,60 @@ DraggableDesktopWidget {
         formattedLength: viewModel.formattedLength
         canSeek: viewModel.canSeek
         onSeekRequested: function(fraction) {
-          MediaService.seekByRatio(fraction)
+          viewModel.seek(fraction)
         }
       }
 
-                    // Playback controls
-                    PlaybackControls {
-                        id: controls
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 44
-                        isPlaying: viewModel.isPlaying
-                        canGoPrev: viewModel.canGoPrev
-                        canGoNext: viewModel.canGoNext
-                        hasPlayer: viewModel.hasPlayer
-                        onPrevRequested: viewModel.previous()
-                        onPlayPauseRequested: viewModel.playPause()
-                        onNextRequested: viewModel.next()
-                    }
-                    
-                    // Search button (full mode only)
-                    NIconButton {
-                        id: searchButton
-                        icon: "search"
-                        visible: !isCompact
-                        enabled: viewModel.daemonAvailable
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 44
-                        Layout.alignment: Qt.AlignHCenter
-                        colorBg: Color.mSecondary
-                        onClicked: searchView.visible = true
-                        
-                        // Show tooltip if daemon not available
-                        ToolTip.text: viewModel.daemonAvailable ? "Search Spotify" : "Daemon not running"
-                        ToolTip.visible: !hovered && !viewModel.daemonAvailable
-                        ToolTip.delay: 500
-                    }
+      RowLayout {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 44
+        spacing: Style.marginS
+
+        Item { Layout.fillWidth: true }
+
+        PlaybackControls {
+          id: controls
+          Layout.preferredWidth: 150
+          Layout.preferredHeight: 44
+          isPlaying: viewModel.isPlaying
+          canGoPrev: viewModel.canGoPrev
+          canGoNext: viewModel.canGoNext
+          hasPlayer: viewModel.hasPlayer
+          onPrevRequested: viewModel.previous()
+          onPlayPauseRequested: viewModel.playPause()
+          onNextRequested: viewModel.next()
+        }
+
+        NIconButton {
+          id: searchButton
+          icon: "search"
+          visible: !isCompact
+          enabled: viewModel.daemonAvailable
+          baseSize: 36
+          colorBg: Color.mSecondary
+          onClicked: root.openSearchPanel()
+
+          ToolTip.text: viewModel.daemonAvailable ? "Search Spotify" : "Daemon not running"
+          ToolTip.visible: !viewModel.daemonAvailable
+          ToolTip.delay: 500
+        }
+
+        Item { Layout.fillWidth: true }
+      }
                 }
 
                 // ── Compact mode: just play/pause button next to album art ──────────
-                NIconButton {
-                    icon: viewModel.isPlaying ? "pause" : "play_arrow"
+                Rectangle {
                     visible: isCompact
                     enabled: viewModel.hasPlayer
+                    Layout.preferredWidth: 42
+                    Layout.preferredHeight: 42
                     Layout.alignment: Qt.AlignVCenter
                     Layout.leftMargin: Style.marginS
-                    onClicked: viewModel.playPause()
+                    radius: 21
+                    color: Color.mPrimary
+                    Text { anchors.centerIn: parent; text: viewModel.isPlaying ? "Ⅱ" : "▶"; color: Color.mOnPrimary; font.pixelSize: 18; font.bold: true }
+                    MouseArea { anchors.fill: parent; enabled: viewModel.hasPlayer; cursorShape: Qt.PointingHandCursor; onClicked: viewModel.playPause() }
                 }
                     
                 // Compact mode search button
@@ -217,10 +224,10 @@ DraggableDesktopWidget {
                     enabled: viewModel.daemonAvailable
                     Layout.alignment: Qt.AlignVCenter
                     Layout.leftMargin: Style.marginS
-                    onClicked: searchView.visible = true
+                    onClicked: root.openSearchPanel()
                     
                     ToolTip.text: viewModel.daemonAvailable ? "Search" : "Daemon not running"
-                    ToolTip.visible: !hovered && !viewModel.daemonAvailable
+                    ToolTip.visible: !viewModel.daemonAvailable
                     ToolTip.delay: 500
                 }
   }
